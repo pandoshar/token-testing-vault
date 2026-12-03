@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vesting Vault</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+    --text: #e7e9ee; --muted: #8b93a3; --accent: #7c9cff; --accent2: #4fd1a5;
+    --warn: #f5b84b; --danger: #ff6b6b; --radius: 12px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(15,17,21,.92); backdrop-filter: blur(6px); z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
+  header .sp { flex: 1; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .panel h2 { font-size: 14px; margin: 0 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  input, select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { background: var(--accent); color: #0b0d12; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.green { background: var(--accent2); }
+  button.danger { background: transparent; color: var(--danger); border: 1px solid #5a2b2f; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--panel2); border-radius: 10px; padding: 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .stat .v { font-size: 18px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); }
+  .pill.ok { color: var(--accent2); border-color: #245a49; }
+  .pill.warn { color: var(--warn); border-color: #5c4721; }
+  .pill.bad { color: var(--danger); border-color: #5a2b2f; }
+  .pill.info { color: var(--accent); border-color: #2f3d66; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { color: var(--text); border-color: var(--accent); }
+  .sched { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 10px; background: var(--panel2); }
+  .sched .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sched .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  @media (max-width: 700px) { .sched .nums { grid-template-columns: repeat(2, 1fr); } }
+  .sched .nums div span { display: block; font-size: 11px; color: var(--muted); }
+  .bar { height: 8px; border-radius: 99px; background: #2a2f3a; overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; }
+  .bar .rel { background: var(--accent2); }
+  .bar .ves { background: var(--accent); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  svg.curve { width: 100%; height: 190px; display: block; margin-top: 10px; }
+  #toast { position: fixed; right: 18px; bottom: 18px; display: grid; gap: 8px; z-index: 20; max-width: 420px; }
+  .t { background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; font-size: 13px; word-break: break-word; }
+  .t.err { border-left-color: var(--danger); } .t.ok { border-left-color: var(--accent2); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .empty { color: var(--muted); padding: 20px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+  .hidden { display: none !important; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .presets button { padding: 4px 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vesting Vault</h1>
+  <span id="netInfo" class="pill">no wallet</span>
+  <span class="sp"></span>
+  <span id="acctInfo" class="mono muted"></span>
+  <button id="btnConnect">Connect wallet</button>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Vault</h2>
+    <div class="row">
+      <label style="flex:2 1 380px">Vault address
+        <input id="inVault" class="mono" placeholder="0x… (printed by forge script)" />
+      </label>
+      <label style="flex:1 1 220px">Read-only RPC (used without wallet)
+        <input id="inRpc" class="mono" value="http://127.0.0.1:8545" />
+      </label>
+      <button id="btnLoad">Load</button>
+      <button id="btnAddAnvil" class="ghost">Add Anvil network to wallet</button>
+    </div>
+    <div id="vaultMeta" class="hint"></div>
+  </section>
+
+  <section class="panel hidden" id="statsPanel">
+    <div class="stats">
+      <div class="stat"><div class="k">Vault balance</div><div class="v" id="sBal">–</div></div>
+      <div class="stat"><div class="k">Promised (totalAllocated)</div><div class="v" id="sAlloc">–</div></div>
+      <div class="stat"><div class="k">Unallocated</div><div class="v" id="sFree">–</div></div>
+      <div class="stat"><div class="k">Schedules</div><div class="v" id="sCount">–</div></div>
+      <div class="stat"><div class="k">Your wallet</div><div class="v" id="sMine">–</div></div>
+    </div>
+    <div class="row" style="margin-top:12px" id="timeRow">
+      <span class="muted">Chain time: <b id="chainTime" class="mono">–</b></span>
+      <span class="sp" style="flex:1"></span>
+      <span class="muted anvil-only">Local node only:</span>
+      <button class="ghost anvil-only" data-ff="60">+1 min</button>
+      <button class="ghost anvil-only" data-ff="86400">+1 day</button>
+      <button class="ghost anvil-only" data-ff="2592000">+30 days</button>
+      <button class="ghost anvil-only" data-ff="31536000">+1 year</button>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel hidden" id="ownerPanel">
+      <h2>Owner · create schedule</h2>
+      <div class="presets">
+        <button class="ghost" data-preset="team">Team: 12m cliff, 48m total</button>
+        <button class="ghost" data-preset="advisor">Advisor: 6m cliff, 24m</button>
+        <button class="ghost" data-preset="demo">Demo: 1 min cliff, 5 min</button>
+      </div>
+      <div class="row">
+        <label style="flex:2 1 260px">Beneficiary<input id="cBen" class="mono" placeholder="0x…" /></label>
+        <label style="flex:1 1 120px">Amount<input id="cAmt" type="number" min="0" step="any" value="1000000" /></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex:1 1 200px">Start<input id="cStart" type="datetime-local" step="1" /></label>
+        <label style="flex:0 1 90px">Cliff<input id="cCliff" type="number" min="0" step="any" value="12" /></label>
+        <label style="flex:0 1 110px">&nbsp;<select id="cCliffU"></select></label>
+        <label style="flex:0 1 90px">Duration<input id="cDur" type="number" min="0" step="any" value="48" /></label>
+        <label style="flex:0 1 110px">&nbsp;<select id="cDurU"></select></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex-direction:row;display:flex;gap:6px;align-items:center;color:var(--text)">
+          <input id="cRev" type="checkbox" checked /> Revocable
+        </label>
+        <span style="flex:1"></span>
+        <button id="btnCreate">Create schedule</button>
+      </div>
+      <svg id="previewCurve" class="curve"></svg>
+      <div id="previewText" class="hint"></div>
+
+      <h2 style="margin-top:22px">Owner · funds</h2>
+      <div class="row">
+        <label style="flex:1 1 140px">Amount<input id="fAmt" type="number" min="0" step="any" value="1000000" /></label>
+        <button id="btnFund" class="green">Send to vault</button>
+        <button id="btnMint" class="ghost" title="Works only with the demo token">Mint demo tokens to me</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex:2 1 260px">Withdraw unallocated to<input id="wTo" class="mono" placeholder="0x… (defaults to you)" /></label>
+        <button id="btnWithdraw" class="ghost">Withdraw unallocated</button>
+      </div>
+      <div class="hint">Creating a schedule needs unpromised tokens already in the vault: send them first, then create.</div>
+    </section>
+
+    <section class="panel hidden" id="schedPanel" style="grid-column: span 1">
+      <h2>Schedules</h2>
+      <div class="tabs">
+        <button data-tab="mine" class="on">Mine</button>
+        <button data-tab="all">All</button>
+      </div>
+      <div id="schedList"></div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const { ethers } = window;
+
+const VAULT_ABI = [
+  "function token() view returns (address)",
+  "function owner() view returns (address)",
+  "function scheduleCount() view returns (uint256)",
+  "function totalAllocated() view returns (uint256)",
+  "function schedules(uint256) view returns (address beneficiary,uint256 total,uint256 released,uint64 start,uint64 cliff,uint64 duration,uint64 revokedAt,bool revocable,bool revoked)",
+  "function schedulesOf(address) view returns (uint256[])",
+  "function vestedAmount(uint256) view returns (uint256)",
+  "function releasable(uint256) view returns (uint256)",
+  "function createSchedule(address,uint256,uint64,uint64,uint64,bool) returns (uint256)",
+  "function release(uint256)",
+  "function revoke(uint256)",
+  "function withdrawUnallocated(address) returns (uint256)",
+  "function transferSchedule(uint256,address)",
+  "event ScheduleCreated(uint256 indexed id, address indexed beneficiary, uint256 amount, uint64 start, uint64 cliff, uint64 duration, bool revocable)",
+  "event Released(uint256 indexed id, address indexed beneficiary, uint256 amount)",
+  "event Revoked(uint256 indexed id, uint256 returnedToOwner)",
+  "event ScheduleTransferred(uint256 indexed id, address indexed from, address indexed to)",
+  "error ZeroAddress()", "error ZeroAmount()", "error ZeroDuration()",
+  "error CliffExceedsDuration(uint64 cliff, uint64 duration)",
+  "error InsufficientUnallocated(uint256 available, uint256 requested)",
+  "error UnknownSchedule(uint256 id)", "error NothingToRelease(uint256 id)",
+  "error NotRevocable(uint256 id)", "error AlreadyRevoked(uint256 id)",
+  "error NothingToWithdraw()", "error NotBeneficiary(uint256 id, address caller)",
+  "error OwnableUnauthorizedAccount(address account)",
+  "error ReentrancyGuardReentrantCall()", "error SafeERC20FailedOperation(address token)",
+];
+const ERC20_ABI = [
+  "function symbol() view returns (string)", "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)",
+  "function mint(address,uint256)",
+  "error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)",
+];
+const ERROR_HELP = {
+  InsufficientUnallocated: "Not enough unpromised tokens in the vault — send tokens to the vault first.",
+  NothingToRelease: "Nothing unlocked yet (cliff not over, or already released).",
+  OwnableUnauthorizedAccount: "Only the vault owner can do this.",
+  NotBeneficiary: "Only the current beneficiary can transfer this schedule.",
+  CliffExceedsDuration: "Cliff must be ≤ duration.",
+  NotRevocable: "This schedule was created as non-revocable.",
+  AlreadyRevoked: "Already revoked.",
+  NothingToWithdraw: "No unallocated tokens to withdraw.",
+  ERC20InsufficientBalance: "Your wallet does not have enough tokens.",
+};
+const UNITS = { seconds: 1, minutes: 60, days: 86400, months: 30 * 86400, years: 365 * 86400 };
+
+const S = { provider: null, signer: null, account: null, chainId: null, vault: null, token: null,
+            symbol: "", decimals: 18, owner: null, now: 0n, schedules: [], tab: "mine" };
+
+const $ = (id) => document.getElementById(id);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "";
+const fmt = (x) => {
+  const n = Number(ethers.formatUnits(x, S.decimals));
+  return n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : 2 });
+};
+const dt = (t) => new Date(Number(t) * 1000).toLocaleString();
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+function toast(msg, kind = "") {
+  const el = document.createElement("div");
+  el.className = "t " + kind; el.textContent = msg;
+  $("toast").appendChild(el);
+  setTimeout(() => el.remove(), kind === "err" ? 9000 : 5000);
+}
+
+function explain(e) {
+  if (e?.code === "ACTION_REJECTED") return "Transaction rejected in wallet.";
+  const name = e?.revert?.name;
+  if (name) {
+    const args = e.revert.args?.length ? `(${[...e.revert.args].map(String).join(", ")})` : "";
+    return `${name}${args}` + (ERROR_HELP[name] ? " — " + ERROR_HELP[name] : "");
+  }
+  return e?.shortMessage || e?.reason || e?.message || String(e);
+}
+
+// Same formula as the contract (_vested)
+function vestedAt(s, t) {
+  const tt = s.revoked ? s.revokedAt : t;
+  if (tt < s.start + s.cliff) return 0n;
+  if (tt >= s.start + s.duration) return s.total;
+  return (s.total * (tt - s.start)) / s.duration;
+}
+
+// ------------------------------------------------------------------ wallet / providers
+async function connect() {
+  if (!window.ethereum) { toast("No wallet found. Install MetaMask (or use read-only mode).", "err"); return; }
+  S.provider = new ethers.BrowserProvider(window.ethereum);
+  await S.provider.send("eth_requestAccounts", []);
+  S.signer = await S.provider.getSigner();
+  S.account = await S.signer.getAddress();
+  await refreshNet();
+  window.ethereum.on?.("accountsChanged", () => location.reload());
+  window.ethereum.on?.("chainChanged", () => location.reload());
+  if ($("inVault").value) await load();
+}
+
+async function refreshNet() {
+  const net = await S.provider.getNetwork();
+  S.chainId = net.chainId;
+  $("netInfo").textContent = net.chainId === 31337n ? "Anvil (local)" : net.chainId === 11155111n ? "Sepolia" : `chain ${net.chainId}`;
+  $("netInfo").className = "pill info";
+  $("acctInfo").textContent = S.account ? short(S.account) : "read-only";
+  $("btnConnect").textContent = S.account ? "Connected" : "Connect wallet";
+  document.querySelectorAll(".anvil-only").forEach((el) => el.classList.toggle("hidden", net.chainId !== 31337n));
+}
+
+async function addAnvil() {
+  if (!window.ethereum) return toast("No wallet found.", "err");
+  try {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+      chainId: "0x7a69", chainName: "Anvil Local", rpcUrls: ["http://127.0.0.1:8545"],
+      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } }] });
+  } catch (e) { toast(explain(e), "err"); }
+}
+
+// ------------------------------------------------------------------ load + render
+async function load() {
+  const addr = $("inVault").value.trim();
+  if (!ethers.isAddress(addr)) return toast("Enter a valid vault address.", "err");
+  store.set("vault", addr); store.set("rpc", $("inRpc").value.trim());
+  try {
+    if (!S.provider) {
+      S.provider = new ethers.JsonRpcProvider($("inRpc").value.trim());
+      await refreshNet();
+    }
+    const runner = S.signer || S.provider;
+    if ((await S.provider.getCode(addr)) === "0x") throw new Error("No contract at this address on the current network.");
+    S.vault = new ethers.Contract(addr, VAULT_ABI, runner);
+    const tokenAddr = await S.vault.token();
+    S.token = new ethers.Contract(tokenAddr, ERC20_ABI, runner);
+    [S.symbol, S.decimals, S.owner] = await Promise.all([S.token.symbol(), S.token.decimals(), S.vault.owner()]);
+    S.decimals = Number(S.decimals);
+    $("vaultMeta").innerHTML = `Token <b>${S.symbol}</b> <span class="mono">${tokenAddr}</span> · owner <span class="mono">${S.owner}</span>` +
+      (S.account && S.account.toLowerCase() === S.owner.toLowerCase() ? ' <span class="pill ok">you are the owner</span>' : "");
+    ["statsPanel", "schedPanel"].forEach((id) => $(id).classList.remove("hidden"));
+    $("ownerPanel").classList.toggle("hidden", !isOwner());
+    if (!$("wTo").value && S.account) $("wTo").placeholder = `0x… (defaults to you, ${short(S.account)})`;
+    await refresh();
+  } catch (e) { toast(explain(e), "err"); }
+}
+
+const isOwner = () => S.account && S.owner && S.account.toLowerCase() === S.owner.toLowerCase();
+
+async function refresh() {
+  if (!S.vault) return;
+  const block = await S.provider.getBlock("latest");
+  S.now = BigInt(block.timestamp);
+  const vaultAddr = await S.vault.getAddress();
+  const [bal, alloc, count, mine] = await Promise.all([
+    S.token.balanceOf(vaultAddr), S.vault.totalAllocated(), S.vault.scheduleCount(),
+    S.account ? S.token.balanceOf(S.account) : Promise.resolve(null),
+  ]);
+  $("sBal").textContent = fmt(bal) + " " + S.symbol;
+  $("sAlloc").textContent = fmt(alloc);
+  $("sFree").textContent = fmt(bal > alloc ? bal - alloc : 0n);
+  $("sCount").textContent = count.toString();
+  $("sMine").textContent = mine === null ? "—" : fmt(mine);
+  $("chainTime").textContent = dt(S.now);
+
+  const n = Math.min(Number(count), 300);
+  const ids = Array.from({ length: n }, (_, i) => i + 1);
+  const raw = await Promise.all(ids.map((id) => S.vault.schedules(id)));
+  S.schedules = raw.map((r, i) => ({
+    id: ids[i], beneficiary: r.beneficiary, total: r.total, released: r.released,
+    start: r.start, cliff: r.cliff, duration: r.duration, revokedAt: r.revokedAt,
+    revocable: r.revocable, revoked: r.revoked,
+  }));
+  renderSchedules();
+  renderPreview();
+}
+
+function status(s) {
+  const v = vestedAt(s, S.now);
+  if (s.revoked) return ["revoked", "bad"];
+  if (s.released === s.total) return ["completed", "ok"];
+  if (S.now < s.start) return ["not started", "warn"];
+  if (S.now < s.start + s.cliff) return ["in cliff", "warn"];
+  if (v === s.total) return ["fully vested", "ok"];
+  return ["vesting", "info"];
+}
+
+function renderSchedules() {
+  const me = S.account?.toLowerCase();
+  let list = S.schedules;
+  if (S.tab === "mine") list = list.filter((s) => s.beneficiary.toLowerCase() === me);
+  const box = $("schedList");
+  if (!list.length) {
+    box.innerHTML = `<div class="empty">${S.tab === "mine" ? (S.account ? "No schedules for your address." : "Connect a wallet to see your schedules.") : "No schedules yet."}</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  for (const s of list.slice().reverse()) {
+    const vested = vestedAt(s, S.now);
+    const releasable = vested - s.released;
+    const [st, cls] = status(s);
+    const pct = (x) => s.total === 0n ? 0 : Number((x * 10000n) / s.total) / 100;
+    const isBen = s.beneficiary.toLowerCase() === me;
+    const el = document.createElement("div");
+    el.className = "sched";
+    el.innerHTML = `
+      <div class="top">
+        <b>#${s.id}</b> <span class="pill ${cls}">${st}</span>
+        ${s.revocable ? '<span class="pill">revocable</span>' : '<span class="pill">locked</span>'}
+        ${isBen ? '<span class="pill ok">yours</span>' : ""}
+        <span style="flex:1"></span>
+        <span class="mono muted" title="${s.beneficiary}">→ ${short(s.beneficiary)}</span>
+      </div>
+      <div class="nums">
+        <div><span>Total</span>${fmt(s.total)}</div>
+        <div><span>Vested</span>${fmt(vested)} (${pct(vested)}%)</div>
+        <div><span>Released</span>${fmt(s.released)}</div>
+        <div><span>Releasable now</span><b>${fmt(releasable)}</b></div>
+      </div>
+      <div class="bar"><i class="rel" style="width:${pct(s.released)}%"></i><i class="ves" style="width:${pct(releasable)}%"></i></div>
+      <div class="hint">Start ${dt(s.start)} · cliff until ${dt(s.start + s.cliff)} · fully vested ${dt(s.start + s.duration)}${s.revoked ? " · revoked " + dt(s.revokedAt) : ""}</div>
+      <svg class="curve hidden"></svg>
+      <div class="actions">
+        <button class="green" data-act="release" ${releasable === 0n || !S.signer ? "disabled" : ""}>Release ${releasable > 0n ? fmt(releasable) : ""}</button>
+        <button class="ghost" data-act="chart">Chart</button>
+        ${isBen ? '<button class="ghost" data-act="transfer">Transfer…</button>' : ""}
+        ${isOwner() && s.revocable && !s.revoked ? '<button class="danger" data-act="revoke">Revoke</button>' : ""}
+      </div>`;
+    el.querySelector('[data-act="chart"]').onclick = () => {
+      const svg = el.querySelector("svg"); svg.classList.toggle("hidden"); drawCurve(svg, s);
+    };
+    el.querySelector('[data-act="release"]').onclick = () => send(() => S.vault.release(s.id), `Released schedule #${s.id}`);
+    el.querySelector('[data-act="revoke"]')?.addEventListener("click", () => {
+      const unv = s.total - vestedAt(s, S.now);
+      if (confirm(`Revoke #${s.id}? About ${fmt(unv)} ${S.symbol} unvested goes back to the owner. This cannot be undone.`))
+        send(() => S.vault.revoke(s.id), `Revoked #${s.id}`);
+    });
+    el.querySelector('[data-act="transfer"]')?.addEventListener("click", () => {
+      const to = prompt("New beneficiary address:");
+      if (!to) return;
+      if (!ethers.isAddress(to)) return toast("Invalid address.", "err");
+      send(() => S.vault.transferSchedule(s.id, to), `Schedule #${s.id} moved to ${short(to)}`);
+    });
+    box.appendChild(el);
+  }
+}
+
+// ------------------------------------------------------------------ chart
+function drawCurve(svg, s) {
+  const W = 600, H = 190, P = { l: 8, r: 8, t: 14, b: 22 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const t0 = Number(s.start), t1 = Number(s.start + s.duration);
+  const span = Math.max(t1 - t0, 1), x0 = t0 - span * 0.06, x1 = t1 + span * 0.1;
+  const X = (t) => P.l + ((t - x0) / (x1 - x0)) * (W - P.l - P.r);
+  const total = Number(s.total) || 1;
+  const Y = (v) => H - P.b - (Number(v) / total) * (H - P.t - P.b);
+  const pts = [];
+  const N = 120;
+  for (let i = 0; i <= N; i++) {
+    const t = BigInt(Math.round(x0 + ((x1 - x0) * i) / N));
+    const v = vestedAt({ ...s, revoked: false }, t);
+    pts.push(`${X(Number(t)).toFixed(1)},${Y(v).toFixed(1)}`);
+  }
+  // exact cliff jump
+  const cl = Number(s.start + s.cliff);
+  let path = `M${X(x0)},${Y(0)} L${X(cl)},${Y(0)} `;
+  path += pts.filter((p) => parseFloat(p) >= X(cl)).map((p) => "L" + p).join(" ");
+  const now = Number(S.now);
+  let frozen = "";
+  if (s.revoked) {
+    const ra = Number(s.revokedAt), fv = vestedAt(s, 0n);
+    frozen = `<line x1="${X(ra)}" y1="${Y(fv)}" x2="${X(x1)}" y2="${Y(fv)}" stroke="var(--danger)" stroke-width="2.5"/>
+              <text x="${X(ra) + 4}" y="${Y(fv) - 6}" fill="var(--danger)" font-size="11">frozen at revoke</text>`;
+  }
+  const label = (t, txt, anchor) => `<text x="${X(t)}" y="${H - 6}" fill="var(--muted)" font-size="10" text-anchor="${anchor}">${txt}</text>`;
+  const d = (t) => new Date(t * 1000).toLocaleDateString();
+  svg.innerHTML = `
+    <line x1="${P.l}" y1="${Y(0)}" x2="${W - P.r}" y2="${Y(0)}" stroke="var(--line)"/>
+    <line x1="${P.l}" y1="${Y(total)}" x2="${W - P.r}" y2="${Y(total)}" stroke="var(--line)" stroke-dasharray="3 4"/>
+    <rect x="${X(t0)}" y="${P.t}" width="${Math.max(X(cl) - X(t0), 0)}" height="${H - P.t - P.b}" fill="var(--warn)" opacity=".07"/>
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5" ${s.revoked ? 'opacity=".35"' : ""}/>
+    ${frozen}
+    ${now >= x0 && now <= x1 ? `<line x1="${X(now)}" y1="${P.t}" x2="${X(now)}" y2="${H - P.b}" stroke="var(--accent2)" stroke-dasharray="4 3"/>
+      <text x="${X(now) + 4}" y="${P.t + 10}" fill="var(--accent2)" font-size="11">now</text>` : ""}
+    ${label(t0, "start " + d(t0), "start")}
+    ${s.cliff > 0n ? label(cl, "cliff " + d(cl), "middle") : ""}
+    ${label(t1, "end " + d(t1), "end")}
+    <text x="${W - P.r}" y="${Y(total) - 4}" fill="var(--muted)" font-size="10" text-anchor="end">${fmt(s.total)} ${S.symbol}</text>`;
+}
+
+// ------------------------------------------------------------------ owner form
+function formValues() {
+  const startMs = $("cStart").value ? new Date($("cStart").value).getTime() : Date.now();
+  const cliff = BigInt(Math.round(Number($("cCliff").value || 0) * UNITS[$("cCliffU").value]));
+  const duration = BigInt(Math.round(Number($("cDur").value || 0) * UNITS[$("cDurU").value]));
+  let total = 0n;
+  try { total = ethers.parseUnits(String($("cAmt").value || "0"), S.decimals); } catch {}
+  return { start: BigInt(Math.floor(startMs / 1000)), cliff, duration, total };
+}
+
+function renderPreview() {
+  if ($("ownerPanel").classList.contains("hidden")) return;
+  const f = formValues();
+  if (f.duration === 0n || f.total === 0n) { $("previewCurve").innerHTML = ""; $("previewText").textContent = "Enter amount and duration to see the curve."; return; }
+  const s = { ...f, released: 0n, revoked: false, revokedAt: 0n };
+  drawCurve($("previewCurve"), s);
+  const atCliff = f.cliff <= f.duration ? (f.total * f.cliff) / f.duration : 0n;
+  $("previewText").textContent = f.cliff > f.duration
+    ? "⚠ Cliff is longer than duration — the contract will reject this."
+    : `At the end of the cliff ${fmt(atCliff)} ${S.symbol} (${f.duration ? Number(f.cliff * 10000n / f.duration) / 100 : 0}%) unlocks at once, then linearly until ${dt(f.start + f.duration)}.`;
+}
+
+function setPreset(p) {
+  const presets = { team: [12, "months", 48, "months"], advisor: [6, "months", 24, "months"], demo: [1, "minutes", 5, "minutes"] };
+  const [c, cu, d, du] = presets[p];
+  $("cCliff").value = c; $("cCliffU").value = cu; $("cDur").value = d; $("cDurU").value = du;
+  setStartNow(); renderPreview();
+}
+function setStartNow() {
+  const t = new Date(Number(S.now || BigInt(Math.floor(Date.now() / 1000))) * 1000);
+  const local = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  $("cStart").value = local;
+}
+
+async function createSchedule() {
+  const ben = $("cBen").value.trim();
+  if (!ethers.isAddress(ben)) return toast("Beneficiary address is invalid.", "err");
+  const f = formValues();
+  if (f.total === 0n) return toast("Amount must be > 0.", "err");
+  if (f.duration === 0n) return toast("Duration must be > 0.", "err");
+  if (f.cliff > f.duration) return toast("Cliff must be ≤ duration.", "err");
+  await send(() => S.vault.createSchedule(ben, f.total, f.start, f.cliff, f.duration, $("cRev").checked), "Schedule created");
+}
+
+// ------------------------------------------------------------------ tx helper
+async function send(fn, okMsg) {
+  if (!S.signer) return toast("Connect a wallet first.", "err");
+  try {
+    const tx = await fn();
+    toast("Sent: " + short(tx.hash) + " — waiting for confirmation…");
+    await tx.wait();
+    toast(okMsg, "ok");
+    await refresh();
+  } catch (e) { toast(explain(e), "err"); console.error(e); }
+}
+
+async function fastForward(seconds) {
+  try {
+    const rpc = new ethers.JsonRpcProvider($("inRpc").value.trim());
+    await rpc.send("evm_increaseTime", [seconds]);
+    await rpc.send("evm_mine", []);
+    toast(`Time moved forward by ${seconds} s`, "ok");
+    await refresh();
+  } catch (e) { toast("Fast-forward works only with a local Anvil node: " + explain(e), "err"); }
+}
+
+// ------------------------------------------------------------------ wiring
+for (const sel of ["cCliffU", "cDurU"]) {
+  $(sel).innerHTML = Object.keys(UNITS).map((u) => `<option value="${u}">${u === "months" ? "months (30d)" : u}</option>`).join("");
+}
+$("cCliffU").value = "months"; $("cDurU").value = "months";
+["cAmt", "cStart", "cCliff", "cCliffU", "cDur", "cDurU"].forEach((id) => $(id).addEventListener("input", renderPreview));
+document.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => setPreset(b.dataset.preset));
+document.querySelectorAll("[data-ff]").forEach((b) => b.onclick = () => fastForward(Number(b.dataset.ff)));
+document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+  S.tab = b.dataset.tab;
+  document.querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+  renderSchedules();
+});
+$("btnConnect").onclick = () => connect().catch((e) => toast(explain(e), "err"));
+$("btnLoad").onclick = load;
+$("btnAddAnvil").onclick = addAnvil;
+$("btnCreate").onclick = createSchedule;
+$("btnFund").onclick = async () => {
+  try {
+    const amt = ethers.parseUnits(String($("fAmt").value || "0"), S.decimals);
+    await send(() => S.token.transfer(S.vault.target, amt), `Sent ${fmt(amt)} ${S.symbol} to the vault`);
+  } catch (e) { toast(explain(e), "err"); }
+};
+$("btnMint").onclick = async () => {
+  try {
+    const amt = ethers.parseUnits(String($("fAmt").value || "0"), S.decimals);
+    await send(() => S.token.mint(S.account, amt), `Minted ${fmt(amt)} ${S.symbol}`);
+  } catch (e) { toast(explain(e), "err"); }
+};
+$("btnWithdraw").onclick = () => {
+  const to = $("wTo").value.trim() || S.account;
+  if (!ethers.isAddress(to)) return toast("Invalid address.", "err");
+  send(() => S.vault.withdrawUnallocated(to), "Unallocated tokens withdrawn");
+};
+
+// initial state
+const qs = new URLSearchParams(location.search);
+$("inVault").value = qs.get("vault") || store.get("vault") || "";
+$("inRpc").value = qs.get("rpc") || store.get("rpc") || "http://127.0.0.1:8545";
+setStartNow();
+document.querySelectorAll(".anvil-only").forEach((el) => el.classList.add("hidden"));
+setInterval(() => refresh().catch(() => {}), 15000);
+if (window.ethereum) {
+  window.ethereum.request({ method: "eth_accounts" }).then((a) => { if (a.length) connect(); else if ($("inVault").value) load(); });
+} else if ($("inVault").value) load();
+</script>
+</body>
+</html>
