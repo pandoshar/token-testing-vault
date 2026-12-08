@@ -1,3 +1,5 @@
+
+
 # Token Vesting Vault
 
 ![tests](https://github.com/<your-github-username>/token-vesting-vault/actions/workflows/test.yml/badge.svg)
@@ -170,6 +172,62 @@ The attacker **cannot**: take tokens that are already vested (they stay claimabl
 - Revoked unvested tokens go to the current `owner()`, not to a configurable treasury.
 - `schedulesOf` order is not stable after `transferSchedule` (swap-and-pop).
 
-## License
 
-MIT
+╭----------+----------+-------+---------+----------╮
+| Contract | Selector | Calls | Reverts | Discards |
++==================================================+
+| Handler  | create   | 1163  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | donate   | 1188  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | release  | 1204  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | revoke   | 1180  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | transfer | 1133  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | warp     | 1188  | 0       | 0        |
+|----------+----------+-------+---------+----------|
+| Handler  | withdraw | 1136  | 0       | 0        |
+╰----------+----------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 8.91s (8.91s CPU time)
+
+Ran 1 test for test/invariant/VestingVault.invariant.t.sol:VestingVaultInvariantTest
+[PASS]
+VestingVaultInvariantTest invariants:
+[PASS] invariant_AllocatedEqualsOutstanding
+[PASS] invariant_BalanceCoversAllocation
+[PASS] invariant_ReleasedLeVestedLeTotal
+[PASS] invariant_ScheduleListsAreConsistent
+ VestingVaultInvariantTest invariants (runs: 128, calls: 8192, reverts: 0)
+
+╭----------+---------------------+-------+---------+----------╮
+| Contract | Selector            | Calls | Reverts | Discards |
++=============================================================+
+| Handler  | createSchedule      | 1182  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | donate              | 1211  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | release             | 1219  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | revoke              | 1168  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | transferSchedule    | 1126  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | warp                | 1172  | 0       | 0        |
+|----------+---------------------+-------+---------+----------|
+| Handler  | withdrawUnallocated | 1114  | 0       | 0        |
+╰----------+---------------------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 18.59s (18.58s CPU time)
+
+Ran 3 test suites in 18.59s (28.35s CPU time): 30 tests passed, 0 failed, 0 skipped (30 total tests)
+
+╭----------------------+-----------------+-----------------+----------------+-----------------╮
+| File                 | % Lines         | % Statements    | % Branches     | % Funcs         |
++=============================================================================================+
+| src/VestingVault.sol | 100.00% (74/74) | 100.00% (94/94) | 95.65% (22/23) | 100.00% (13/13) |
+|----------------------+-----------------+-----------------+----------------+-----------------|
+| Total                | 100.00% (74/74) | 100.00% (94/94) | 95.65% (22/23) | 100.00% (13/13) |
+╰----------------------+-----------------+-----------------+----------------+-----------------╯

@@ -156,7 +156,10 @@ contract VestingVault is Ownable, ReentrancyGuard {
         uint256 t = s.revoked ? s.revokedAt : block.timestamp;
         uint256 start = s.start;
 
+        // vesting is time-based by design; a few seconds of validator drift is irrelevant
+        // forge-lint: disable-next-line(block-timestamp)
         if (t < start + s.cliff) return 0;
+        // forge-lint: disable-next-line(block-timestamp)
         if (t >= start + s.duration) return s.total;
         return Math.mulDiv(s.total, t - start, s.duration);
     }
@@ -194,7 +197,7 @@ contract VestingVault is Ownable, ReentrancyGuard {
     /// @dev The part vested at the moment of revocation stays claimable via `release`.
     ///      Revoking a fully vested schedule is allowed and returns 0.
     /// @param id Schedule id. Must be revocable and not yet revoked.
-    function revoke(uint256 id) external onlyOwner nonReentrant scheduleExists(id) {
+    function revoke(uint256 id) external nonReentrant onlyOwner scheduleExists(id) {
         Schedule storage s = schedules[id];
         if (!s.revocable) revert NotRevocable(id);
         if (s.revoked) revert AlreadyRevoked(id);
@@ -202,6 +205,8 @@ contract VestingVault is Ownable, ReentrancyGuard {
         uint256 unvested = s.total - _vested(s); // computed with block.timestamp, before freezing
 
         s.revoked = true;
+        // uint64 holds timestamps until year 584942417355, so the cast cannot truncate
+        // forge-lint: disable-next-line(unsafe-typecast)
         s.revokedAt = uint64(block.timestamp); // from now on _vested() is frozen at this moment
         totalAllocated -= unvested;
         emit Revoked(id, unvested);
@@ -217,7 +222,7 @@ contract VestingVault is Ownable, ReentrancyGuard {
     /// @dev Used to rescue tokens sent to the vault by mistake. Never touches promised tokens.
     /// @param to Recipient of the rescued tokens.
     /// @return amount Amount withdrawn.
-    function withdrawUnallocated(address to) external onlyOwner nonReentrant returns (uint256 amount) {
+    function withdrawUnallocated(address to) external nonReentrant onlyOwner returns (uint256 amount) {
         if (to == address(0)) revert ZeroAddress();
         amount = _unallocated();
         if (amount == 0) revert NothingToWithdraw();

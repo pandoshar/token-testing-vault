@@ -4,13 +4,13 @@ pragma solidity ^0.8.20;
 import {Test} from "forge-std/Test.sol";
 
 import {VestingVault} from "../../src/VestingVault.sol";
-import {MockERC20} from "../mocks/MockERC20.sol";
+import {InvariantToken} from "./Handler.sol";
 import {Handler} from "./Handler.sol";
 
 contract VestingVaultInvariantTest is Test {
     Handler internal handler;
     VestingVault internal vault;
-    MockERC20 internal token;
+    InvariantToken internal token;
 
     function setUp() public {
         handler = new Handler();
@@ -30,12 +30,12 @@ contract VestingVaultInvariantTest is Test {
     }
 
     /// @notice The vault can always pay everything it has promised.
-    function invariant_BalanceCoversAllocation() public {
+    function invariant_BalanceCoversAllocation() public view {
         assertGe(token.balanceOf(address(vault)), vault.totalAllocated());
     }
 
     /// @notice totalAllocated is exactly the sum of what each schedule can still pay out.
-    function invariant_AllocatedEqualsOutstanding() public {
+    function invariant_AllocatedEqualsOutstanding() public view {
         uint256 count = vault.scheduleCount();
         uint256 outstanding;
         for (uint256 id = 1; id <= count; ++id) {
@@ -48,7 +48,7 @@ contract VestingVaultInvariantTest is Test {
     }
 
     /// @notice released <= vested <= total for every schedule.
-    function invariant_ReleasedLeVestedLeTotal() public {
+    function invariant_ReleasedLeVestedLeTotal() public view {
         uint256 count = vault.scheduleCount();
         for (uint256 id = 1; id <= count; ++id) {
             (, uint256 total, uint256 released,,,,,,) = vault.schedules(id);
@@ -59,7 +59,7 @@ contract VestingVaultInvariantTest is Test {
     }
 
     /// @notice Every schedule is listed under its current beneficiary exactly once.
-    function invariant_ScheduleListsAreConsistent() public {
+    function invariant_ScheduleListsAreConsistent() public view {
         uint256 count = vault.scheduleCount();
         for (uint256 id = 1; id <= count; ++id) {
             (address beneficiary,,,,,,,,) = vault.schedules(id);

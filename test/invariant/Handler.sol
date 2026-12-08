@@ -7,12 +7,12 @@ import {StdUtils} from "forge-std/StdUtils.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {VestingVault} from "../../src/VestingVault.sol";
-import {MockERC20} from "../mocks/MockERC20.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 /// @notice Drives the vault with random but valid sequences of actions.
 ///         The handler deploys the vault, so it is the vault owner.
 contract Handler is CommonBase, StdCheats, StdUtils {
-    MockERC20 public token;
+    InvariantToken public token;
     VestingVault public vault;
     address[] internal actors;
 
@@ -24,7 +24,7 @@ contract Handler is CommonBase, StdCheats, StdUtils {
 
     constructor() {
         vm.warp(1_700_000_000);
-        token = new MockERC20();
+        token = new InvariantToken();
         vault = new VestingVault(IERC20(address(token)));
         token.mint(address(vault), 1e27);
 
@@ -107,5 +107,14 @@ contract Handler is CommonBase, StdCheats, StdUtils {
     function withdrawUnallocated() external {
         if (_unallocated() == 0) return;
         vault.withdrawUnallocated(address(this));
+    }
+}
+
+/// @notice Minimal mintable token used only by the invariant handler.
+contract InvariantToken is ERC20 {
+    constructor() ERC20("Invariant Token", "INV") {}
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
     }
 }
